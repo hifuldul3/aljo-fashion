@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, UserCheck, Smartphone } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import { useStore } from '@/lib/store';
 
 export default function LoginPage() {
@@ -51,13 +51,6 @@ export default function LoginPage() {
     executeLogin(email, password);
   };
 
-  // 1-Click Instant Demo Login Helper
-  const fillAndLogin = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    executeLogin(demoEmail, demoPass);
-  };
-
   return (
     <div className="max-w-md mx-auto px-4 py-16 space-y-6">
       <div className="text-center space-y-2">
@@ -66,36 +59,6 @@ export default function LoginPage() {
         <p className="text-xs text-neutral-400">
           Once created, sign in using your registered email or phone on any device (Mobile, Tablet, PC).
         </p>
-      </div>
-
-      {/* Quick Demo Login Preset Buttons */}
-      <div className="glass-card rounded-2xl p-4 border border-amber-500/30 space-y-2">
-        <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5" /> 1-Click Demo Login:
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => fillAndLogin('admin@aljo.com', 'admin123')}
-            className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 hover:bg-amber-500/20 text-xs text-left cursor-pointer transition-colors"
-          >
-            <div className="font-bold flex items-center justify-between">
-              <span>👑 Store Owner</span>
-            </div>
-            <span className="text-[10px] text-neutral-400 block truncate">admin@aljo.com</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fillAndLogin('user@aljo.com', 'user123')}
-            className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-200 hover:border-amber-400 text-xs text-left cursor-pointer transition-colors"
-          >
-            <div className="font-bold flex items-center justify-between">
-              <span>👤 Customer</span>
-            </div>
-            <span className="text-[10px] text-neutral-400 block truncate">user@aljo.com</span>
-          </button>
-        </div>
       </div>
 
       {/* Login Form */}

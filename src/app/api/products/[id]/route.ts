@@ -1,20 +1,23 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin } from '@/lib/auth';
+import { getCurrentUser, requireAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
+    const user = await getCurrentUser();
     const idOrSlug = params.id;
     const product = await prisma.product.findFirst({
       where: {
         OR: [{ id: idOrSlug }, { slug: idOrSlug }],
+        ...(user?.role === 'ADMIN' ? {} : { isActive: true }),
       },
       include: {
         category: true,
         variants: true,
         reviews: {
+          where: { isApproved: true },
           include: { user: { select: { name: true, avatar: true } } },
           orderBy: { createdAt: 'desc' },
         },

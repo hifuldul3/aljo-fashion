@@ -2,22 +2,29 @@ import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
 import { prisma } from './prisma';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'aljo-fashion-super-secret-key-2026';
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required.');
+  }
+  return secret;
+}
 
 export interface TokenPayload {
   userId: string;
   email: string;
   role: string;
   name: string;
+  iat?: number;
 }
 
 export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
 }
 
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as TokenPayload;
+    return jwt.verify(token, getJwtSecret()) as TokenPayload;
   } catch {
     return null;
   }
@@ -42,9 +49,14 @@ export async function getCurrentUser() {
         phone: true,
         avatar: true,
         createdAt: true,
+        updatedAt: true,
       },
     });
-    return user;
+    if (!user || (decoded.iat && decoded.iat < Math.floor(user.updatedAt.getTime() / 1000))) {
+      return null;
+    }
+    const { updatedAt, ...currentUser } = user;
+    return currentUser;
   } catch {
     return null;
   }

@@ -7,6 +7,10 @@ export async function POST(request: Request) {
   try {
     const { email, password } = await request.json();
 
+    if (!process.env.JWT_SECRET) {
+      return NextResponse.json({ error: 'Authentication is not configured on this server.' }, { status: 503 });
+    }
+
     if (!email || !password) {
       return NextResponse.json({ error: 'Email or Phone and password are required' }, { status: 400 });
     }
