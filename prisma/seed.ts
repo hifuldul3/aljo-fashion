@@ -4,6 +4,10 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo seeding is disabled in production.');
+  }
+
   console.log('Seeding AL-JO Fashion database...');
 
   // Clear existing data
@@ -22,19 +26,7 @@ async function main() {
   await prisma.user.deleteMany();
 
   // 1. Create Users
-  const adminPasswordHash = await bcrypt.hash('admin123', 10);
   const userPasswordHash = await bcrypt.hash('user123', 10);
-
-  const adminUser = await prisma.user.create({
-    data: {
-      name: 'AL-JO Store Manager',
-      email: 'admin@aljo.com',
-      passwordHash: adminPasswordHash,
-      role: 'ADMIN',
-      phone: '+91 98765 43210',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-    },
-  });
 
   const customerUser = await prisma.user.create({
     data: {
@@ -63,7 +55,7 @@ async function main() {
     },
   });
 
-  console.log('Users created:', { admin: adminUser.email, customer: customerUser.email });
+  console.log('Demo customer created:', customerUser.email);
 
   // 2. Create Categories
   const categories = await Promise.all([
@@ -325,7 +317,7 @@ async function main() {
               comment: 'Absolute perfection! The fit and fabric quality feel like a bespoke Milan boutique. Received endless compliments.',
             },
             {
-              userId: adminUser.id,
+              userId: customerUser.id,
               userName: 'Priya Mehta',
               rating: 5,
               comment: 'The gold detailing is subtle yet captivating. Worth every rupee.',
