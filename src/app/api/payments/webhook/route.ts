@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 
 export async function POST(request: Request) {
   const config = getRazorpayConfig();
-  if (!config?.webhookSecret) {
+  if (!config) {
     return NextResponse.json({ error: 'Webhook is not configured.' }, { status: 503 });
   }
 
@@ -31,12 +31,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid payment event.' }, { status: 400 });
     }
 
+    const order = await prisma.order.findFirst({
+      where: {
+        paymentId: payment.order_id,
+        paymentMethod: 'RAZORPAY',
+        status: 'PENDING',
+        paymentStatus: 'PENDING',
+      },
+      select: { id: true, userId: true, orderNumber: true, totalAmount: true },
+    });
+    if (!order) {
+      return NextResponse.json({ received: true });
+    }
+
+    const expectedAmount = Math.round(Number(order.totalAmount) * 100);
+    if (expectedAmount !== payment.amount) {
+      return NextResponse.json({ received: true });
+    }
+
     if (payment.status === 'authorized') {
       const authHeader = `Basic ${Buffer.from(`${config.keyId}:${config.keySecret}`).toString('base64')}`;
       const capture = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(payment.id)}/capture`, {
         method: 'POST',
         headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: payment.amount, currency: payment.currency }),
+        body: JSON.stringify({ amount: expectedAmount, currency: 'INR' }),
         cache: 'no-store',
       });
       if (capture.ok) {
@@ -51,20 +69,12 @@ export async function POST(request: Request) {
       }
     }
 
-    if (payment.status !== 'captured') {
-      return NextResponse.json({ received: true });
-    }
-
-    const order = await prisma.order.findFirst({
-      where: {
-        paymentId: payment.order_id,
-        paymentMethod: 'RAZORPAY',
-        status: 'PENDING',
-        paymentStatus: 'PENDING',
-      },
-      select: { id: true, userId: true, orderNumber: true, totalAmount: true },
-    });
-    if (!order || Math.round(Number(order.totalAmount) * 100) !== payment.amount) {
+    if (
+      payment.status !== 'captured' ||
+      payment.order_id !== order.paymentId ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== 'INR'
+    ) {
       return NextResponse.json({ received: true });
     }
 
