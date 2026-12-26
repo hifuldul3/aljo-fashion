@@ -20,6 +20,7 @@ describe('order validation', () => {
   it('accepts only supported payment methods', () => {
     assert.equal(isSupportedPaymentMethod('COD'), true);
     assert.equal(isSupportedPaymentMethod('RAZORPAY'), true);
+    assert.equal(isSupportedPaymentMethod('UPI'), false);
     assert.equal(isSupportedPaymentMethod('CASH'), false);
     assert.equal(isSupportedPaymentMethod(null), false);
   });
