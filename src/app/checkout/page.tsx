@@ -55,9 +55,9 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState<string>(user?.phone || '');
   const [addressLine1, setAddressLine1] = useState<string>('');
   const [addressLine2, setAddressLine2] = useState<string>('');
-  const [city, setCity] = useState<string>('Mumbai');
-  const [state, setState] = useState<string>('Maharashtra');
-  const [postalCode, setPostalCode] = useState<string>('400050');
+  const [city, setCity] = useState<string>('');
+  const [state, setState] = useState<string>('Tamil Nadu');
+  const [postalCode, setPostalCode] = useState<string>('');
 
   // Payment Selection
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');

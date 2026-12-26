@@ -9,14 +9,14 @@ import SearchModal from '@/components/SearchModal';
 import QuickViewModal from '@/components/QuickViewModal';
 
 export const metadata: Metadata = {
-  title: 'AL-JO Fashion — Bespoke Haute Couture & Luxury Apparel',
+  title: 'AL-JO Fashion — Online Fashion Store',
   description:
-    'Discover AL-JO Fashion: Italian velvet tuxedos, silk evening gowns, bespoke linen blazers, and luxury leather accessories. Production-ready fashion e-commerce.',
+    'Shop fashion online from AL-JO Fashion, based in Rameswaram, Tamil Nadu. View product prices, shipping, and refund information.',
   keywords: ['fashion', 'luxury apparel', 'tuxedo', 'silk dress', 'blazer', 'designer clothes', 'AL-JO'],
   openGraph: {
     title: 'AL-JO Fashion — Luxury Fashion Store',
-    description: 'Bespoke suits, gowns, and leather accessories for modern connoisseurs.',
-    url: 'https://aljofashion.com',
+    description: 'Online fashion store based in Rameswaram, Tamil Nadu.',
+    url: 'https://aljo-fashion.vercel.app',
     siteName: 'AL-JO Fashion',
     locale: 'en_IN',
     type: 'website',
