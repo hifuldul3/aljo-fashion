@@ -29,7 +29,12 @@ export async function GET(request: Request) {
       return NextResponse.json({ coupon });
     }
 
-    // Admin listing
+    // Only admins may list all coupon records.
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
+
     const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
     return NextResponse.json({ coupons });
   } catch (error: any) {
