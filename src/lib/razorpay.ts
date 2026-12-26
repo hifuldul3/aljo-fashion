@@ -9,13 +9,10 @@ export interface RazorpayConfig {
 export function getRazorpayConfig(): RazorpayConfig | null {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) return null;
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!keyId || !keySecret || !webhookSecret) return null;
 
-  return {
-    keyId,
-    keySecret,
-    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || null,
-  };
+  return { keyId, keySecret, webhookSecret };
 }
 
 function matchesHmac(expected: Buffer, receivedHex: string): boolean {
