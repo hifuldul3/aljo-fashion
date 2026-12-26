@@ -1,0 +1,3 @@
+export default function ShippingPage() {
+ return <main className="max-w-3xl mx-auto px-4 py-16 space-y-5 text-neutral-200"><h1 className="text-4xl font-serif font-bold">Shipping and delivery</h1><p>Shipping is charged at a fixed ₹80 per order.</p><p>Estimated delivery is 2 days to 1 week. Delivery time can vary by destination and courier operations.</p><p>For help with an order, contact <a className="underline" href="mailto:hifuldul3@gmail.com">hifuldul3@gmail.com</a> or call <a className="underline" href="tel:+917639875811">+91 76398 75811</a>.</p></main>;
+}
