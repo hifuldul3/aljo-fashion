@@ -46,11 +46,7 @@ export default function Navbar() {
       {/* 1. Subtle Champagne Announcement Ticker */}
       <div className="bg-gradient-to-r from-[#f7ede2] via-[#faf2ea] to-[#f7ede2] text-[#5e493c] text-xs py-2.5 px-4 text-center font-semibold tracking-wide flex items-center justify-center gap-2 border-b border-[#ebdccf] shadow-sm">
         <Sparkles className="w-3.5 h-3.5 text-[#c89d7c] animate-pulse" />
-        <span>ROYAL ELEGANCE COLLECTION '26 — COMPLIMENTARY EXPRESS SHIPPING ON ORDERS OVER ₹2,999</span>
-        <span className="hidden md:inline-block text-[#c89d7c]/60">|</span>
-        <span className="hidden md:inline-block underline cursor-pointer hover:text-[#c89d7c]" onClick={() => setIsSearchOpen(true)}>
-          USE CODE: <strong className="text-[#a66e4e]">WELCOME20</strong> FOR 20% OFF
-        </span>
+        <span>Shipping ₹80 • Estimated delivery: 2 days to 1 week</span>
       </div>
 
       {/* 2. Main Glassmorphism Navbar */}
