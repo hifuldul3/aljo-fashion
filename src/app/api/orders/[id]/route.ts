@@ -140,12 +140,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
     const orderId = params.id;
     const { cancellationReason } = await request.json();
-
     const existingOrder = await prisma.order.findFirst({
-      where: {
-        id: orderId,
-        userId: user.id,
-      },
+      where: { id: orderId, userId: user.id },
       include: { items: true },
     });
 
@@ -153,42 +149,56 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       return NextResponse.json({ error: 'Order not found or unauthorized' }, { status: 404 });
     }
 
-    if (existingOrder.status === 'SHIPPED' || existingOrder.status === 'DELIVERED' || existingOrder.status === 'CANCELLED') {
+    if (['SHIPPED', 'DELIVERED', 'CANCELLED'].includes(existingOrder.status)) {
       return NextResponse.json({
         error: `Order cannot be cancelled because it is already ${existingOrder.status}.`,
       }, { status: 400 });
     }
 
-    // Update order status to CANCELLED
-    const cancelledOrder = await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        status: 'CANCELLED',
-        notes: cancellationReason ? `Cancelled by customer. Reason: ${cancellationReason}` : 'Cancelled by customer',
-      },
-      include: { items: true },
+    const cancelledOrder = await prisma.$transaction(async (tx) => {
+      const changed = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          userId: user.id,
+          status: existingOrder.status,
+        },
+        data: {
+          status: 'CANCELLED',
+          notes: cancellationReason ? `Cancelled by customer. Reason: ${cancellationReason}` : 'Cancelled by customer',
+        },
+      });
+      if (changed.count !== 1) {
+        throw new Error('Order status changed. Please refresh and try again.');
+      }
+
+      for (const item of existingOrder.items) {
+        if (item.variantId) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      return tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
     });
 
-    // Restore product and variant stock in database
-    for (const item of existingOrder.items) {
-      if (item.variantId) {
-        await prisma.productVariant.update({
-          where: { id: item.variantId },
-          data: { stock: { increment: item.quantity } },
-        }).catch(() => {});
-      }
-      await prisma.product.update({
-        where: { id: item.productId },
-        data: { stock: { increment: item.quantity } },
-      }).catch(() => {});
+    if (!cancelledOrder) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // Create notification
     await prisma.notification.create({
       data: {
         userId: user.id,
         title: `Order #${existingOrder.orderNumber} Cancelled`,
-        message: `Your order #${existingOrder.orderNumber} has been successfully cancelled and stock restored.`,
+        message: `Your order #${existingOrder.orderNumber} has been cancelled and stock restored.`,
         type: 'ORDER',
       },
     }).catch(() => {});
@@ -202,6 +212,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Error processing order cancellation' }, { status: 500 });
+    const message = error.message || 'Error processing order cancellation';
+    const statusCode = message.includes('changed') ? 409 : 500;
+    return NextResponse.json({ error: message }, { status: statusCode });
   }
 }
