@@ -117,7 +117,7 @@ export async function POST(request: Request) {
 
     // Generate unique order number (e.g., ALJO-48291)
     const orderNumber = `ALJO-${Math.floor(10000 + Math.random() * 90000)}`;
-    const mockPaymentId = paymentMethod === 'COD' ? null : `pay_razor_${Math.random().toString(36).substring(2, 10)}`;
+    // A non-COD order remains pending until a payment provider verifies it.
 
     const newOrder = await prisma.order.create({
       data: {
@@ -128,9 +128,9 @@ export async function POST(request: Request) {
         discountAmount: calculatedDiscount,
         shippingFee: calculatedShipping,
         totalAmount: calculatedTotal,
-        paymentStatus: paymentMethod === 'COD' ? 'PENDING' : 'PAID',
+        paymentStatus: 'PENDING',
         paymentMethod: paymentMethod || 'RAZORPAY',
-        paymentId: mockPaymentId,
+        paymentId: null,
         couponCode: couponCode || null,
         shippingAddress: JSON.stringify(shippingAddress),
         notes: notes || null,
