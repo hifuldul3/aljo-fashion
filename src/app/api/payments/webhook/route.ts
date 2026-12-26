@@ -38,7 +38,7 @@ export async function POST(request: Request) {
         status: 'PENDING',
         paymentStatus: 'PENDING',
       },
-      select: { id: true, userId: true, orderNumber: true, totalAmount: true },
+      select: { id: true, userId: true, orderNumber: true, totalAmount: true, paymentId: true },
     });
     if (!order) {
       return NextResponse.json({ received: true });
