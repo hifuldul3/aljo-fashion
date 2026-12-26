@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { calculateCouponDiscount, isCouponUsable, isSupportedPaymentMethod, parseOrderQuantity } from '@/lib/order-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     }
 
     const selectedPaymentMethod = paymentMethod || 'RAZORPAY';
-    if (!['COD', 'RAZORPAY', 'UPI', 'CARD', 'NETBANKING'].includes(selectedPaymentMethod)) {
+    if (!isSupportedPaymentMethod(selectedPaymentMethod)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 });
     }
 
@@ -74,8 +75,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'A product in this order is no longer available.' }, { status: 400 });
       }
 
-      const quantity = Number(item.quantity);
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      const quantity = parseOrderQuantity(item.quantity);
+      if (quantity === null) {
         return NextResponse.json({ error: 'Each item quantity must be between 1 and 99.' }, { status: 400 });
       }
 
@@ -113,26 +114,24 @@ export async function POST(request: Request) {
         where: { code: normalizedCouponCode },
       });
 
-      if (
-        !dbCoupon ||
-        !dbCoupon.isActive ||
-        (dbCoupon.validUntil && dbCoupon.validUntil < new Date()) ||
-        (dbCoupon.usageLimit !== null && dbCoupon.timesUsed >= dbCoupon.usageLimit) ||
-        calculatedSubtotal < Number(dbCoupon.minOrderValue || 0)
-      ) {
+      if (!dbCoupon || !isCouponUsable({
+        isActive: dbCoupon.isActive,
+        validUntil: dbCoupon.validUntil,
+        timesUsed: dbCoupon.timesUsed,
+        usageLimit: dbCoupon.usageLimit,
+        minOrderValue: Number(dbCoupon.minOrderValue || 0),
+      }, calculatedSubtotal)) {
         return NextResponse.json({ error: 'Coupon is invalid or no longer available.' }, { status: 400 });
       }
 
       couponId = dbCoupon.id;
       couponUsageLimit = dbCoupon.usageLimit;
-      if (dbCoupon.discountType === 'PERCENTAGE') {
-        calculatedDiscount = (calculatedSubtotal * Number(dbCoupon.discountValue)) / 100;
-        if (dbCoupon.maxDiscount && calculatedDiscount > Number(dbCoupon.maxDiscount)) {
-          calculatedDiscount = Number(dbCoupon.maxDiscount);
-        }
-      } else {
-        calculatedDiscount = Number(dbCoupon.discountValue);
-      }
+      calculatedDiscount = calculateCouponDiscount(
+        calculatedSubtotal,
+        dbCoupon.discountType,
+        Number(dbCoupon.discountValue),
+        dbCoupon.maxDiscount === null ? null : Number(dbCoupon.maxDiscount),
+      );
     }
 
     const calculatedShipping = calculatedSubtotal >= 2999 ? 0 : 150;
