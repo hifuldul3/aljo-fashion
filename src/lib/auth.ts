@@ -52,10 +52,11 @@ export async function getCurrentUser() {
         updatedAt: true,
       },
     });
-    if (user && decoded.iat && decoded.iat < Math.floor(user.updatedAt.getTime() / 1000)) {
+    if (!user || (decoded.iat && decoded.iat < Math.floor(user.updatedAt.getTime() / 1000))) {
       return null;
     }
-    return user;
+    const { updatedAt, ...currentUser } = user;
+    return currentUser;
   } catch {
     return null;
   }
