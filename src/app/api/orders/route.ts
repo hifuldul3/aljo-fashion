@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { calculateCouponDiscount, isCouponUsable, isSupportedPaymentMethod, parseOrderQuantity } from '@/lib/order-validation';
+import { getRazorpayConfig } from '@/lib/razorpay';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,9 @@ export async function POST(request: Request) {
     const selectedPaymentMethod = paymentMethod || 'RAZORPAY';
     if (!isSupportedPaymentMethod(selectedPaymentMethod)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 });
+    }
+    if (selectedPaymentMethod === 'RAZORPAY' && !getRazorpayConfig()) {
+      return NextResponse.json({ error: 'Online payments are not configured yet. Please choose Cash on Delivery.' }, { status: 503 });
     }
 
     let calculatedSubtotal = 0;

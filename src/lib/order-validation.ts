@@ -1,12 +1,6 @@
-export type SupportedPaymentMethod = 'COD' | 'RAZORPAY' | 'UPI' | 'CARD' | 'NETBANKING';
+export type SupportedPaymentMethod = 'COD' | 'RAZORPAY';
 
-const supportedPaymentMethods: SupportedPaymentMethod[] = [
-  'COD',
-  'RAZORPAY',
-  'UPI',
-  'CARD',
-  'NETBANKING',
-];
+const supportedPaymentMethods: SupportedPaymentMethod[] = ['COD', 'RAZORPAY'];
 
 export function parseOrderQuantity(value: unknown): number | null {
   const quantity = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;

@@ -49,12 +49,18 @@ export default function OrderSuccessPage() {
         <div className="w-16 h-16 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-10 h-10" />
         </div>
-        <span className="text-xs font-bold uppercase tracking-widest text-amber-400">ORDER CONFIRMED</span>
+        <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
+          {order?.paymentMethod !== 'COD' && order?.paymentStatus !== 'PAID' ? 'PAYMENT PENDING' : 'ORDER CONFIRMED'}
+        </span>
         <h1 className="text-3xl sm:text-4xl font-serif font-extrabold text-neutral-100">
-          Thank You For Your Order!
+          {order?.paymentMethod !== 'COD' && order?.paymentStatus !== 'PAID' ? 'We’re verifying your payment' : 'Thank You For Your Order!'}
         </h1>
         <p className="text-xs sm:text-sm text-neutral-300 max-w-md mx-auto">
-          Your order <strong className="text-amber-300">#{order?.orderNumber || 'ALJO-XXXXX'}</strong> has been received and is currently being packed at our atelier.
+          {order?.paymentMethod === 'COD'
+            ? <>Order <strong className="text-amber-300">#{order.orderNumber}</strong> is confirmed. Payment is due when it arrives.</>
+            : order?.paymentStatus === 'PAID'
+            ? <>Payment for order <strong className="text-amber-300">#{order.orderNumber}</strong> is confirmed and captured.</>
+            : <>Payment for order <strong className="text-amber-300">#{order?.orderNumber || 'ALJO-XXXXX'}</strong> is not confirmed yet. Please avoid placing a duplicate order while we verify it.</>}
         </p>
 
         <div className="pt-4 flex flex-wrap justify-center gap-4">
@@ -91,7 +97,7 @@ export default function OrderSuccessPage() {
 
             <div>
               <span className="font-bold text-amber-400 uppercase tracking-widest text-[10px] block mb-1">Payment &amp; Logistics</span>
-              <p>Payment Status: <strong className="text-emerald-400">{order.paymentStatus}</strong></p>
+              <p>Payment Status: <strong className={order.paymentStatus === 'PAID' ? 'text-emerald-400' : 'text-amber-300'}>{order.paymentStatus}</strong></p>
               <p>Method: <strong className="text-neutral-200">{order.paymentMethod}</strong></p>
               <p>Carrier: <strong className="text-neutral-200">{order.carrier || 'Express Logistics'}</strong></p>
               <p>Estimated Delivery: <strong className="text-amber-300">Within 3-5 Business Days</strong></p>
