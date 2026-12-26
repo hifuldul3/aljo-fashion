@@ -123,7 +123,7 @@ export async function POST(request: Request) {
       data: {
         orderNumber,
         userId: user.id,
-        status: 'CONFIRMED',
+        status: paymentMethod === 'COD' ? 'CONFIRMED' : 'PENDING',
         subtotal: calculatedSubtotal,
         discountAmount: calculatedDiscount,
         shippingFee: calculatedShipping,
