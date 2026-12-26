@@ -138,7 +138,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const calculatedShipping = calculatedSubtotal >= 2999 ? 0 : 150;
+    const calculatedShipping = 80;
     const calculatedTotal = Math.max(0, calculatedSubtotal - calculatedDiscount + calculatedShipping);
     const orderNumber = `ALJO-${Math.floor(10000 + Math.random() * 90000)}`;
 
