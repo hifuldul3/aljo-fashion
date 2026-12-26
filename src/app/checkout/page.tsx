@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, CreditCard, Smartphone, Banknote, ArrowRight, Lock, UserCheck } from 'lucide-react';
+import { ShieldCheck, CreditCard, Banknote, ArrowRight, Lock, UserCheck } from 'lucide-react';
 import { useStore } from '@/lib/store';
 
 type RazorpayCheckoutResponse = {
