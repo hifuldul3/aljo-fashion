@@ -3,8 +3,44 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Check, CreditCard, Smartphone, Banknote, Building2, ArrowRight, Lock, Sparkles, UserCheck, ShieldAlert, QrCode, ExternalLink } from 'lucide-react';
+import { ShieldCheck, CreditCard, Smartphone, Banknote, ArrowRight, Lock, UserCheck } from 'lucide-react';
 import { useStore } from '@/lib/store';
+
+type RazorpayCheckoutResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayCheckoutOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: { name: string; email: string; contact: string };
+  handler: (response: RazorpayCheckoutResponse) => void;
+  modal: { ondismiss: () => void };
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => { open: () => void };
+  }
+}
+
+function loadRazorpayCheckout(): Promise<boolean> {
+  if (window.Razorpay) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -24,12 +60,7 @@ export default function CheckoutPage() {
   const [postalCode, setPostalCode] = useState<string>('400050');
 
   // Payment Selection
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'UPI' | 'CARD' | 'COD'>('UPI');
-  const [customerUpiId, setCustomerUpiId] = useState<string>('');
-  const [upiSelectedApp, setUpiSelectedApp] = useState<string>('GPay');
-
-  const primaryStoreUpi = 'hifuldul3-3@okhdfcbank';
-  const secondaryStoreUpi = 'hifuldul3-2@okhdfcbank';
+  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');
 
   useEffect(() => {
     if (cart.length === 0) {
@@ -79,14 +110,7 @@ export default function CheckoutPage() {
     setStep(2);
   };
 
-  const directUpiLink = `upi://pay?pa=${primaryStoreUpi}&pn=AL-JO%20Fashion%20Couture&am=${totalAmount}&cu=INR&tn=Order%20Payment`;
-
   const handlePlaceOrder = async () => {
-    if (paymentMethod === 'UPI' && !customerUpiId.trim() && !phone) {
-      addToast('UPI ID Required', 'Please enter your UPI ID or mobile phone number for the payment request.', 'error');
-      return;
-    }
-
     setLoading(true);
     const shippingAddress = {
       fullName,
@@ -100,8 +124,17 @@ export default function CheckoutPage() {
       country: 'India',
     };
 
+    let appOrderId: string | null = null;
+    const cancelPendingOrder = async (orderId: string) => {
+      await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cancellationReason: 'Payment could not be started.' }),
+      }).catch(() => {});
+    };
+
     try {
-      const res = await fetch('/api/orders', {
+      const orderResponse = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -109,35 +142,90 @@ export default function CheckoutPage() {
           shippingAddress,
           paymentMethod,
           couponCode: appliedCoupon?.code || null,
-          subtotal,
-          discountAmount,
-          shippingFee,
-          totalAmount,
-          notes: customerUpiId ? `Buyer UPI ID for Collect Request: ${customerUpiId}` : null,
         }),
       });
-
-      const data = await res.json();
-      setLoading(false);
-
-      if (res.ok && data.order) {
-        clearCart();
-        addToast(
-          paymentMethod === 'UPI' ? 'UPI Payment Request Sent!' : 'Order Placed Successfully!',
-          `Order #${data.order.orderNumber} confirmed. ${
-            paymentMethod === 'UPI'
-              ? `Check your ${upiSelectedApp} / UPI app on your phone (${customerUpiId || phone}) to approve payment.`
-              : ''
-          }`,
-          'success'
-        );
-        router.push(`/order-success/${data.order.id}`);
-      } else {
-        addToast('Order Failed', data.error || 'Failed to process order.', 'error');
+      const orderData = await orderResponse.json();
+      if (!orderResponse.ok || !orderData.order) {
+        addToast('Order Failed', orderData.error || 'Could not create your order.', 'error');
+        return;
       }
-    } catch {
+
+      appOrderId = orderData.order.id;
+      if (paymentMethod === 'COD') {
+        clearCart();
+        addToast('Order Placed', `Order #${orderData.order.orderNumber} is confirmed for Cash on Delivery.`, 'success');
+        router.push(`/order-success/${appOrderId}`);
+        return;
+      }
+
+      const paymentOrderResponse = await fetch('/api/payments/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: appOrderId }),
+      });
+      const paymentOrder = await paymentOrderResponse.json();
+      if (!paymentOrderResponse.ok) {
+        await cancelPendingOrder(appOrderId);
+        addToast('Payment Unavailable', paymentOrder.error || 'Could not start online payment.', 'error');
+        return;
+      }
+
+      const scriptLoaded = await loadRazorpayCheckout();
+      if (!scriptLoaded || !window.Razorpay) {
+        await cancelPendingOrder(appOrderId);
+        addToast('Payment Unavailable', 'Secure checkout could not be loaded. Please try again or choose Cash on Delivery.', 'error');
+        return;
+      }
+
       setLoading(false);
-      addToast('Error', 'Network error placing order.', 'error');
+      const checkout = new window.Razorpay({
+        key: paymentOrder.keyId,
+        amount: paymentOrder.amount,
+        currency: paymentOrder.currency,
+        name: 'AL-JO Fashion',
+        description: `Order #${paymentOrder.orderNumber}`,
+        order_id: paymentOrder.gatewayOrderId,
+        prefill: paymentOrder.customer,
+        handler: async (payment) => {
+          try {
+            const verificationResponse = await fetch('/api/payments/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                orderId: appOrderId,
+                razorpay_order_id: payment.razorpay_order_id,
+                razorpay_payment_id: payment.razorpay_payment_id,
+                razorpay_signature: payment.razorpay_signature,
+              }),
+            });
+            const verification = await verificationResponse.json();
+
+            if (verificationResponse.ok && verification.success) {
+              clearCart();
+              addToast('Payment Confirmed', `Payment for order #${orderData.order.orderNumber} was captured.`, 'success');
+            } else {
+              clearCart();
+              addToast('Payment Processing', 'Your payment is being verified. Check the order status shortly.', 'info');
+            }
+            router.push(`/order-success/${appOrderId}`);
+          } catch {
+            clearCart();
+            addToast('Payment Processing', 'We received the payment response and are verifying it. Check the order status shortly.', 'info');
+            router.push(`/order-success/${appOrderId}`);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            addToast('Payment Not Completed', 'Your order is still pending. You can review its status from your account.', 'info');
+            router.push(`/order-success/${appOrderId}`);
+          },
+        },
+      });
+      checkout.open();
+    } catch {
+      addToast('Error', 'Network error placing the order.', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -276,62 +364,30 @@ export default function CheckoutPage() {
             <div className="p-6 sm:p-8 rounded-3xl glass-card border border-amber-500/20 space-y-6">
               <h2 className="text-lg font-serif font-bold text-neutral-100 flex items-center gap-2">
                 <span className="w-7 h-7 rounded-full bg-amber-500 text-neutral-950 font-bold text-xs flex items-center justify-center">2</span>
-                Payment Options (100% Hacker-Proof &amp; Secured)
+                Choose a payment method
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* UPI Direct Collect & Pay */}
-                <div
-                  onClick={() => setPaymentMethod('UPI')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                    paymentMethod === 'UPI'
-                      ? 'bg-amber-500/10 border-amber-400 shadow-lg'
-                      : 'bg-neutral-900/60 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-amber-300">BHIM / INSTANT UPI COLLECT</span>
-                    <Smartphone className="w-5 h-5 text-amber-400" />
-                  </div>
-                  <p className="text-[11px] text-neutral-400">Sends automatic payment request (₹{totalAmount.toLocaleString()}) to buyer phone</p>
-                </div>
-
-                {/* Razorpay Gateway */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPaymentMethod('RAZORPAY')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                  className={`p-4 rounded-2xl border text-left transition-all ${
                     paymentMethod === 'RAZORPAY'
                       ? 'bg-amber-500/10 border-amber-400 shadow-lg'
                       : 'bg-neutral-900/60 border-neutral-800 hover:border-neutral-700'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-amber-300">RAZORPAY GATEWAY</span>
-                    <ShieldCheck className="w-5 h-5 text-amber-400" />
-                  </div>
-                  <p className="text-[11px] text-neutral-400">Cards, NetBanking, Google Pay, PhonePe, Paytm</p>
-                </div>
-
-                {/* Credit / Debit Card */}
-                <div
-                  onClick={() => setPaymentMethod('CARD')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                    paymentMethod === 'CARD'
-                      ? 'bg-amber-500/10 border-amber-400 shadow-lg'
-                      : 'bg-neutral-900/60 border-neutral-800 hover:border-neutral-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-amber-300">CREDIT / DEBIT CARD</span>
+                    <span className="text-xs font-bold text-amber-300">SECURE ONLINE PAYMENT</span>
                     <CreditCard className="w-5 h-5 text-amber-400" />
                   </div>
-                  <p className="text-[11px] text-neutral-400">Visa, Mastercard, RuPay, Amex supported</p>
-                </div>
+                  <p className="text-[11px] text-neutral-400">Cards, UPI, and supported online methods through Razorpay.</p>
+                </button>
 
-                {/* Cash on Delivery */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPaymentMethod('COD')}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                  className={`p-4 rounded-2xl border text-left transition-all ${
                     paymentMethod === 'COD'
                       ? 'bg-amber-500/10 border-amber-400 shadow-lg'
                       : 'bg-neutral-900/60 border-neutral-800 hover:border-neutral-700'
@@ -341,109 +397,30 @@ export default function CheckoutPage() {
                     <span className="text-xs font-bold text-amber-300">CASH ON DELIVERY</span>
                     <Banknote className="w-5 h-5 text-amber-400" />
                   </div>
-                  <p className="text-[11px] text-neutral-400">Pay cash upon parcel arrival</p>
-                </div>
+                  <p className="text-[11px] text-neutral-400">Pay cash when your parcel arrives.</p>
+                </button>
               </div>
 
-              {/* Instant UPI Collect Request Form & Intent Launcher */}
-              {paymentMethod === 'UPI' && (
-                <div className="p-5 rounded-2xl bg-neutral-900/90 border border-amber-500/40 space-y-4 text-xs">
-                  <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-                    <span className="font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Smartphone className="w-4 h-4" /> Send Instant UPI Payment Request to Phone
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      AUTOMATIC REQUEST
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="text-neutral-300 font-semibold block mb-1">
-                      Enter Buyer UPI ID or Mobile Number *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={customerUpiId}
-                      onChange={(e) => setCustomerUpiId(e.target.value)}
-                      placeholder="e.g. 9876543210@paytm or user@okhdfcbank"
-                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-neutral-100 font-mono focus:outline-none focus:border-amber-400"
-                    />
-                    <p className="text-[10px] text-neutral-400 mt-1">
-                      When you click Place Order, an automatic request for <strong className="text-amber-300 font-mono">₹{totalAmount.toLocaleString()}</strong> will be dispatched to your phone's UPI app.
-                    </p>
-                  </div>
-
-                  {/* Mobile Direct Launch App Shortcuts */}
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] text-neutral-400 font-bold uppercase block">Select Preferred Phone App for Payment:</span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
-                        <button
-                          key={app}
-                          type="button"
-                          onClick={() => setUpiSelectedApp(app)}
-                          className={`py-2 rounded-xl text-[11px] font-extrabold border transition-all ${
-                            upiSelectedApp === app
-                              ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md'
-                              : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-700'
-                          }`}
-                        >
-                          {app}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-300 flex items-center justify-between">
-                    <span>Direct Mobile Intent Link:</span>
-                    <a
-                      href={directUpiLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold flex items-center gap-1 hover:bg-amber-500/30"
-                    >
-                      Open {upiSelectedApp} Now <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                </div>
-              )}
-
-              {/* Official Store Bank Account & Direct UPI Card */}
-              <div className="p-5 rounded-2xl bg-neutral-900/90 border border-amber-500/30 space-y-3 text-xs">
-                <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-                  <div className="flex items-center space-x-2">
-                    <Building2 className="w-4 h-4 text-amber-400" />
-                    <span className="font-bold text-neutral-100">Official Store Bank &amp; Direct UPI Account</span>
-                  </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">VERIFIED STORE BANK</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-neutral-300">
-                  <div className="space-y-0.5">
-                    <p><span className="text-neutral-500">Bank Name:</span> <strong>HDFC Bank Ltd</strong></p>
-                    <p><span className="text-neutral-500">Account Name:</span> <strong>AL-JO Fashion Couture</strong></p>
-                    <p><span className="text-neutral-500">Account No:</span> <strong className="text-amber-300 font-mono">50200084920194</strong></p>
-                    <p><span className="text-neutral-500">IFSC Code:</span> <strong className="text-amber-300 font-mono">HDFC0001248</strong></p>
-                  </div>
-                  <div className="space-y-0.5">
-                    <p><span className="text-neutral-500">Primary Store UPI:</span> <strong className="text-amber-300 font-mono">{primaryStoreUpi}</strong></p>
-                    <p><span className="text-neutral-500">Secondary Store UPI:</span> <strong className="text-amber-300 font-mono">{secondaryStoreUpi}</strong></p>
-                    <p><span className="text-neutral-500">Security:</span> 100% Hacker-Proof SSL Encrypted</p>
-                  </div>
-                </div>
+              <div className="p-4 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0" />
+                <p>Online payment is confirmed only after Razorpay verifies and captures it. Your order stays pending while payment is being checked.</p>
               </div>
 
-              <div className="pt-4 border-t border-neutral-800">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-neutral-800">
                 <button
-                  disabled={loading}
-                  onClick={handlePlaceOrder}
-                  className="w-full py-4 rounded-2xl bg-gold-gradient text-neutral-950 font-extrabold text-sm uppercase tracking-wider hover:opacity-90 transition-opacity shadow-xl"
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="text-xs text-amber-400 underline"
                 >
-                  {loading
-                    ? 'Processing Order...'
-                    : paymentMethod === 'UPI'
-                    ? `SEND UPI PAYMENT REQUEST (₹${totalAmount.toLocaleString()})`
-                    : `AUTHORIZE & PLACE ORDER (₹${totalAmount.toLocaleString()})`}
+                  Edit Address
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePlaceOrder}
+                  disabled={loading}
+                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gold-gradient text-neutral-950 font-extrabold text-xs uppercase tracking-wider hover:opacity-90 disabled:opacity-60"
+                >
+                  {loading ? 'Starting secure checkout...' : paymentMethod === 'COD' ? 'Place Cash on Delivery Order' : 'Continue to Secure Payment'}
                 </button>
               </div>
             </div>
