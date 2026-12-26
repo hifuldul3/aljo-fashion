@@ -48,35 +48,63 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   try {
     const orderId = params.id;
     const { status, trackingNumber, carrier, paymentStatus } = await request.json();
+    const updateData = {
+      ...(status && { status }),
+      ...(trackingNumber !== undefined && { trackingNumber }),
+      ...(carrier !== undefined && { carrier }),
+      ...(paymentStatus && { paymentStatus }),
+    };
 
-    const updatedOrder = await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        ...(status && { status }),
-        ...(trackingNumber !== undefined && { trackingNumber }),
-        ...(carrier !== undefined && { carrier }),
-        ...(paymentStatus && { paymentStatus }),
-      },
-      include: { items: true, user: true },
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const currentOrder = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!currentOrder) {
+        throw new Error('Order not found.');
+      }
+      if (currentOrder.status === 'CANCELLED' && status && status !== 'CANCELLED') {
+        throw new Error('A cancelled order cannot be reopened through this endpoint.');
+      }
+
+      if (status === 'CANCELLED' && currentOrder.status !== 'CANCELLED') {
+        const changed = await tx.order.updateMany({
+          where: { id: orderId, status: currentOrder.status },
+          data: updateData,
+        });
+        if (changed.count !== 1) {
+          throw new Error('Order status changed. Please refresh and try again.');
+        }
+
+        for (const item of currentOrder.items) {
+          if (item.variantId) {
+            await tx.productVariant.update({
+              where: { id: item.variantId },
+              data: { stock: { increment: item.quantity } },
+            });
+          }
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+      } else {
+        await tx.order.update({
+          where: { id: orderId },
+          data: updateData,
+        });
+      }
+
+      return tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true, user: true },
+      });
     });
 
-    // If cancelled by admin, restore stock counts
-    if (status === 'CANCELLED') {
-      for (const item of updatedOrder.items) {
-        if (item.variantId) {
-          await prisma.productVariant.update({
-            where: { id: item.variantId },
-            data: { stock: { increment: item.quantity } },
-          }).catch(() => {});
-        }
-        await prisma.product.update({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        }).catch(() => {});
-      }
+    if (!updatedOrder) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // Notify customer on status update
     if (status && updatedOrder.user) {
       await prisma.notification.create({
         data: {
@@ -96,7 +124,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Error updating order' }, { status: 500 });
+    const message = error.message || 'Error updating order';
+    const statusCode = message.includes('not found') ? 404 : message.includes('changed') || message.includes('reopened') ? 409 : 500;
+    return NextResponse.json({ error: message }, { status: statusCode });
   }
 }
 
