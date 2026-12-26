@@ -12,12 +12,15 @@ Set these in Vercel for the environments where you want online checkout enabled:
 
 Online checkout remains disabled unless all three values are configured. Cash on Delivery continues to work.
 
-## Razorpay Dashboard
+## Test the PR preview
 
-1. Start with Razorpay Test Mode keys and complete a test payment.
-2. Add a webhook with URL `https://aljo-fashion.vercel.app/api/payments/webhook`.
-3. Subscribe to `payment.captured` and `payment.authorized` events.
-4. Enter the webhook secret in Vercel as `RAZORPAY_WEBHOOK_SECRET`.
-5. Enable automatic payment capture in Razorpay Dashboard when available; the server also attempts capture for authorized payments.
+1. Use Razorpay Test Mode API keys and set all three variables in Vercel's **Preview** environment only.
+2. Redeploy the PR preview after saving the variables. Do not use the Vercel Production redeploy action for this step.
+3. In Razorpay Test Mode, configure a webhook to the exact Vercel Preview deployment URL followed by `/api/payments/webhook`.
+4. Subscribe to `payment.captured` and `payment.authorized`. Use the same generated webhook secret in Razorpay and as `RAZORPAY_WEBHOOK_SECRET`.
+5. If Vercel Deployment Protection blocks Razorpay, add a Deployment Protection Exception for only that exact Preview domain. Remove the exception after testing.
+6. Complete a test payment and confirm the order is marked paid only after Razorpay confirms capture.
 
-After successful test payments and account approval, replace the test API key ID and secret with Live Mode values in Vercel and verify live-mode webhook delivery. Do not place secret values in source control, issues, or chat.
+## Production setup
+
+After test payments pass and the Razorpay account is approved, set Live Mode API keys and a Live Mode webhook secret in Vercel's **Production** environment. Configure the Production webhook at `https://aljo-fashion.vercel.app/api/payments/webhook` for `payment.captured` and `payment.authorized`. Do not place secret values in source control, issues, or chat.
