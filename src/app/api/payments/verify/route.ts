@@ -41,11 +41,14 @@ export async function POST(request: Request) {
     const order = await prisma.order.findFirst({
       where: { id: orderId, userId: user.id, paymentMethod: 'RAZORPAY' },
     });
-    if (!order || order.paymentId !== razorpay_order_id) {
+    if (!order) {
       return NextResponse.json({ error: 'Payment does not match this order.' }, { status: 400 });
     }
-    if (order.paymentStatus === 'PAID') {
+    if (order.paymentStatus === 'PAID' && order.paymentId === razorpay_payment_id) {
       return NextResponse.json({ success: true, orderId: order.id });
+    }
+    if (order.paymentId !== razorpay_order_id) {
+      return NextResponse.json({ error: 'Payment does not match this order.' }, { status: 400 });
     }
     if (order.status !== 'PENDING' || order.paymentStatus !== 'PENDING') {
       return NextResponse.json({ error: 'This order is not awaiting payment.' }, { status: 409 });
