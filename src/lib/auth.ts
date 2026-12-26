@@ -15,6 +15,7 @@ export interface TokenPayload {
   email: string;
   role: string;
   name: string;
+  iat?: number;
 }
 
 export function signToken(payload: TokenPayload): string {
@@ -48,8 +49,12 @@ export async function getCurrentUser() {
         phone: true,
         avatar: true,
         createdAt: true,
+        updatedAt: true,
       },
     });
+    if (user && decoded.iat && decoded.iat < Math.floor(user.updatedAt.getTime() / 1000)) {
+      return null;
+    }
     return user;
   } catch {
     return null;
