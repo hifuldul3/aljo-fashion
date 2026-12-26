@@ -10,7 +10,7 @@
     "lint": "next lint",
     "db:seed": "tsx prisma/seed.ts",
     "db:push": "prisma db push",
-    "test": "tsx --test tests/order-validation.test.ts",
+    "test": "tsx --test tests/order-validation.test.ts tests/password-policy.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
