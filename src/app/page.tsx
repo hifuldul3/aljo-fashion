@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/ProductCard';
 import InteractiveDressingRoom from '@/components/InteractiveDressingRoom';
-import { ArrowRight, Sparkles, ShieldCheck, Award, Star, Truck, ChevronRight, CheckCircle } from 'lucide-react';
+import { ArrowRight, Sparkles, Truck, ChevronRight } from 'lucide-react';
 
 export const revalidate = 0;
 
@@ -114,9 +114,7 @@ export default async function HomePage() {
             <span className="block text-gold-bright">{heroBanner.title}</span>
           </h1>
 
-          <p className="max-w-2xl mx-auto text-base sm:text-lg text-[#5e493c] font-medium leading-relaxed">
-            {heroBanner.subtitle}. Impeccably tailored suits, Italian silk gowns, and handcrafted 24K hardware leather bags crafted for modern connoisseurs.
-          </p>
+          <p className="max-w-2xl mx-auto text-base sm:text-lg text-[#5e493c] font-medium leading-relaxed">{heroBanner.subtitle}</p>
 
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
@@ -140,28 +138,11 @@ export default async function HomePage() {
         <InteractiveDressingRoom />
       </section>
 
-      {/* 3. Value Proposition Grid */}
+      {/* 3. Delivery information */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          {[
-            { icon: Truck, title: "Free Express Shipping", desc: "Complimentary delivery on orders over ₹2,999" },
-            { icon: Award, title: "Italian Silk & Velvet", desc: "Sourced directly from certified Como mills" },
-            { icon: ShieldCheck, title: "24K Gold Hardware", desc: "Hand-finished brass closures built to last" },
-            { icon: CheckCircle, title: "30-Day Royal Guarantee", desc: "Hassle-free size exchange & complimentary returns" },
-          ].map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <div key={idx} className="p-6 rounded-3xl glass-card border border-[#ede2d5] flex items-start space-x-4">
-                <div className="p-3 rounded-2xl bg-[#f7eee6] border border-[#ebdccf] text-[#c89d7c] flex-shrink-0">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-serif font-bold text-[#332720]">{item.title}</h4>
-                  <p className="text-xs text-[#7a6b61] mt-1">{item.desc}</p>
-                </div>
-              </div>
-            );
-          })}
+        <div className="p-6 rounded-3xl glass-card border border-[#ede2d5] flex items-start gap-4">
+          <Truck className="w-6 h-6 text-[#a66e4e] shrink-0" />
+          <div><h2 className="font-bold text-[#332720]">Delivery and support</h2><p className="text-sm text-[#7a6b61] mt-1">Shipping fee ₹80. Estimated delivery is 2 days to 1 week. Damaged or incorrect item reports must be made within 5 days with an unboxing video.</p><Link className="text-sm underline text-[#a66e4e]" href="/shipping">Read delivery and refund policies</Link></div>
         </div>
       </section>
 
@@ -232,39 +213,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 6. Special Privilege Promo Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#fbf4ec] via-[#f7eee6] to-[#fbf4ec] border border-[#ebdccf] p-8 sm:p-12 md:p-16 flex flex-col md:flex-row items-center justify-between gap-8 shadow-md">
-          <div className="space-y-4 max-w-xl text-center md:text-left">
-            <span className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold bg-[#c89d7c] text-white uppercase tracking-widest shadow-md">
-              EXCLUSIVE PRIVILEGE
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-serif font-bold text-[#332720] leading-tight">
-              Enjoy 20% Off Your First Order
-            </h2>
-            <p className="text-sm text-[#5e493c] leading-relaxed">
-              Apply promo code <strong className="text-[#a66e4e] font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-[#e3d5c5]">WELCOME20</strong> at checkout to receive complimentary box packaging and instant savings across all collections.
-            </p>
-            <div className="pt-2 flex flex-wrap gap-4 justify-center md:justify-start">
-              <Link
-                href="/shop"
-                className="px-8 py-3.5 rounded-full bg-gold-gradient text-white font-extrabold text-xs uppercase tracking-widest hover:scale-105 transition-transform shadow-lg"
-              >
-                Claim Privilege
-              </Link>
-            </div>
-          </div>
-          <div className="flex-shrink-0 relative">
-            <img
-              src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=80"
-              alt="Special Offer Couture"
-              className="w-64 sm:w-72 h-80 object-cover rounded-3xl border-2 border-[#e3d5c5] shadow-xl rotate-1 hover:rotate-0 transition-transform"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Best Sellers */}
+      {/* 6. Best Sellers */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
           <div>
@@ -286,81 +235,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 8. Client Acclaim Testimonials */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center space-y-2 mb-12">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#a67c5b]">CLIENT ACCLAIM</span>
-          <h2 className="text-3xl sm:text-4xl font-serif font-bold text-[#332720]">What Our Patrons Say</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              quote: "The Velvet Suit was the highlight of the gala. The fit felt as though it was tailored in Milan.",
-              name: "Vikramaditya Roy",
-              role: "Gala Guest, Mumbai",
-              rating: 5,
-            },
-            {
-              quote: "AL-JO's silk gowns drape so beautifully. The gold hardware accents on the tote bag look 100% authentic luxury.",
-              name: "Ananya Deshmukh",
-              role: "Fashion Curator, Delhi",
-              rating: 5,
-            },
-            {
-              quote: "Delivery was swift, packaging was royal, and the double-breasted linen blazer is my go-to summer statement.",
-              name: "Rohan Kapoor",
-              role: "Executive, Bengaluru",
-              rating: 5,
-            },
-          ].map((review, idx) => (
-            <div key={idx} className="p-8 rounded-3xl glass-card border border-[#ede2d5] space-y-4">
-              <div className="flex text-[#c89d7c] space-x-1">
-                {Array.from({ length: review.rating }).map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-current" />
-                ))}
-              </div>
-              <p className="text-sm text-[#5e493c] italic leading-relaxed">"{review.quote}"</p>
-              <div className="pt-4 border-t border-[#f4ece1]">
-                <h4 className="text-sm font-serif font-bold text-[#332720]">{review.name}</h4>
-                <p className="text-xs text-[#7a6b61]">{review.role}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 9. Brand Story */}
-      <section className="bg-[#f7eee6] border-y border-[#ebdccf] py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#a67c5b]">HERITAGE &amp; VISION</span>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold text-[#332720] leading-tight">
-              Crafting Excellence Since 2020
-            </h2>
-            <p className="text-sm text-[#5e493c] leading-relaxed font-light">
-              AL-JO Fashion was founded with a singular commitment: to restore timeless elegance and bespoke tailoring to modern fashion. Each garment is designed with carefully sourced fabrics—from Giza Egyptian cottons to French flax linens and Tuscan calfskin leather.
-            </p>
-            <div className="grid grid-cols-2 gap-6 pt-2">
-              <div>
-                <h4 className="text-2xl font-serif font-bold text-[#a66e4e]">100%</h4>
-                <p className="text-xs text-[#7a6b61]">Authentic Premium Fabrics</p>
-              </div>
-              <div>
-                <h4 className="text-2xl font-serif font-bold text-[#a66e4e]">15,000+</h4>
-                <p className="text-xs text-[#7a6b61]">Dispatched Orders Worldwide</p>
-              </div>
-            </div>
-          </div>
-          <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-[#e3d5c5] shadow-lg">
-            <img
-              src="https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?auto=format&fit=crop&w=1000&q=80"
-              alt="Brand Story Atelier"
-              className="w-full h-full object-cover filter brightness-95"
-            />
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
