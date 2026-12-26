@@ -5,6 +5,6 @@ export function isStrongPassword(value: unknown): value is string {
 
   return /[a-z]/.test(value) &&
     /[A-Z]/.test(value) &&
-    /\\d/.test(value) &&
+    /\d/.test(value) &&
     /[^A-Za-z0-9]/.test(value);
 }
