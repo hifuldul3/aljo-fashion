@@ -6,10 +6,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const idOrNumber = params.id;
     const order = await prisma.order.findFirst({
       where: {
         OR: [{ id: idOrNumber }, { orderNumber: idOrNumber }],
+        ...(user.role === 'ADMIN' ? {} : { userId: user.id }),
       },
       include: {
         user: { select: { name: true, email: true, phone: true } },
