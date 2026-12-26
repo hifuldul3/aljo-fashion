@@ -14,6 +14,11 @@ function AccountContent() {
   const [activeTab, setActiveTab] = useState<string>(searchParams.get('tab') || 'orders');
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   // Address Manager State
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -181,6 +186,39 @@ function AccountContent() {
     setUser(null);
     addToast('Logged Out', 'You have been signed out.', 'info');
     router.push('/login');
+  };
+
+  const handlePasswordChange = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPasswordError('');
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+
+    setPasswordSubmitting(true);
+    try {
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setPasswordError(data.error || 'Could not update password.');
+        return;
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      addToast('Password Updated', 'Your password was changed successfully.', 'success');
+    } catch {
+      setPasswordError('Network error while updating your password.');
+    } finally {
+      setPasswordSubmitting(false);
+    }
   };
 
   return (
@@ -562,32 +600,93 @@ function AccountContent() {
 
       {/* Tab 4: Profile Settings */}
       {activeTab === 'profile' && (
-        <div className="max-w-xl p-8 rounded-3xl glass-card border border-neutral-800 space-y-4 text-xs">
-          <h2 className="text-lg font-serif font-bold text-neutral-100">Profile Information</h2>
-          <div>
-            <label className="text-neutral-400 block mb-1">Full Name</label>
-            <input
-              type="text"
-              readOnly
-              value={user?.name || 'Aarav Sharma'}
-              className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
-            />
-          </div>
-          <div>
-            <label className="text-neutral-400 block mb-1">Email Address</label>
-            <input
-              type="email"
-              readOnly
-              value={user?.email || 'user@aljo.com'}
-              className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
-            />
-          </div>
-          <div>
-            <label className="text-neutral-400 block mb-1">Account Role</label>
-            <span className="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px] uppercase">
-              {user?.role || 'CUSTOMER'}
-            </span>
-          </div>
+        <div className="max-w-xl space-y-6">
+          <section className="p-8 rounded-3xl glass-card border border-neutral-800 space-y-4 text-xs">
+            <h2 className="text-lg font-serif font-bold text-neutral-100">Profile Information</h2>
+            <div>
+              <label className="text-neutral-400 block mb-1">Full Name</label>
+              <input
+                type="text"
+                readOnly
+                value={user?.name || ''}
+                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
+              />
+            </div>
+            <div>
+              <label className="text-neutral-400 block mb-1">Email Address</label>
+              <input
+                type="email"
+                readOnly
+                value={user?.email || ''}
+                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
+              />
+            </div>
+            <div>
+              <label className="text-neutral-400 block mb-1">Account Role</label>
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px] uppercase">
+                {user?.role || 'CUSTOMER'}
+              </span>
+            </div>
+          </section>
+
+          <section className="p-8 rounded-3xl glass-card border border-neutral-800 space-y-4 text-xs">
+            <h2 className="text-lg font-serif font-bold text-neutral-100">Change Password</h2>
+            <p className="text-neutral-400">Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.</p>
+            {passwordError && (
+              <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300">
+                {passwordError}
+              </div>
+            )}
+            <form onSubmit={handlePasswordChange} className="space-y-3">
+              <div>
+                <label htmlFor="current-password" className="text-neutral-300 block mb-1">Current password</label>
+                <input
+                  id="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
+                />
+              </div>
+              <div>
+                <label htmlFor="new-password" className="text-neutral-300 block mb-1">New password</label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirm-password" className="text-neutral-300 block mb-1">Confirm new password</label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2 text-neutral-200"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={passwordSubmitting}
+                className="px-5 py-2.5 rounded-xl bg-gold-gradient text-neutral-950 font-bold disabled:opacity-60"
+              >
+                {passwordSubmitting ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+          </section>
         </div>
       )}
     </div>
