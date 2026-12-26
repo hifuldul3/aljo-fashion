@@ -288,7 +288,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const shippingFee = subtotal > 2999 || cart.length === 0 ? 0 : 250;
+  const shippingFee = cart.length === 0 ? 0 : 80;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
