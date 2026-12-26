@@ -16,19 +16,43 @@ export async function POST(request: Request) {
 
   try {
     const event = JSON.parse(rawBody);
-    if (event.event !== 'payment.captured') {
+    if (event.event !== 'payment.captured' && event.event !== 'payment.authorized') {
       return NextResponse.json({ received: true });
     }
 
-    const payment = event.payload?.payment?.entity;
+    let payment = event.payload?.payment?.entity;
     if (
       typeof payment?.order_id !== 'string' ||
       typeof payment?.id !== 'string' ||
-      payment.status !== 'captured' ||
+      !['authorized', 'captured'].includes(payment.status) ||
       !Number.isInteger(payment.amount) ||
       payment.currency !== 'INR'
     ) {
-      return NextResponse.json({ error: 'Invalid captured payment event.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid payment event.' }, { status: 400 });
+    }
+
+    if (payment.status === 'authorized') {
+      const authHeader = `Basic ${Buffer.from(`${config.keyId}:${config.keySecret}`).toString('base64')}`;
+      const capture = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(payment.id)}/capture`, {
+        method: 'POST',
+        headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: payment.amount, currency: payment.currency }),
+        cache: 'no-store',
+      });
+      if (capture.ok) {
+        payment = await capture.json();
+      } else {
+        const refreshed = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(payment.id)}`, {
+          headers: { Authorization: authHeader },
+          cache: 'no-store',
+        });
+        if (!refreshed.ok) return NextResponse.json({ received: true });
+        payment = await refreshed.json();
+      }
+    }
+
+    if (payment.status !== 'captured') {
+      return NextResponse.json({ received: true });
     }
 
     const order = await prisma.order.findFirst({
